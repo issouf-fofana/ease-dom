@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Facture {{ invoice.invoice_number }}</title>
+    <style>
+        * { margin: 0; padding: 0; }
+        body { font-family: Arial, Helvetica, sans-serif; font-size: 10px; color: #333; }
+        .page { width: 100%; padding: 20px; }
+
+        /* Header */
+        .header-table { width: 100%; border-bottom: 3px solid {{ pdf_primary_color|default:"#DC2626" }}; margin-bottom: 20px; padding-bottom: 10px; }
+        .header-title { font-size: 36px; font-weight: bold; color: {{ pdf_primary_color|default:"#DC2626" }}; text-align: right; }
+        .header-num { font-size: 9px; color: #555; }
+        .company-info { font-size: 9px; color: #555; text-align: right; line-height: 1.6; }
+
+        /* Section title */
+        .section-title { font-size: 11px; font-weight: bold; color: {{ pdf_primary_color|default:"#DC2626" }}; border-bottom: 2px solid {{ pdf_primary_color|default:"#DC2626" }}; padding-bottom: 4px; margin-bottom: 8px; margin-top: 16px; text-transform: uppercase; letter-spacing: 1px; }
+
+        /* Info table */
+        .info-table { width: 100%; margin-bottom: 10px; }
+        .info-label { font-weight: bold; color: #555; width: 40%; font-size: 9px; }
+        .info-value { color: #333; font-size: 9px; }
+
+        /* Items table */
+        .items-table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+        .items-table th { background-color: {{ pdf_primary_color|default:"#DC2626" }}; color: white; padding: 8px; font-size: 9px; text-align: left; border: 1px solid {{ pdf_primary_color|default:"#DC2626" }}; }
+        .items-table td { padding: 8px; border: 1px solid #ddd; font-size: 9px; }
+        .items-table tr:nth-child(even) td { background-color: #f9f9f9; }
+
+        /* Totals */
+        .total-table { width: 40%; margin-left: 60%; border-collapse: collapse; margin-top: 10px; }
+        .total-table td { padding: 5px 8px; font-size: 9px; border: 1px solid #ddd; }
+        .total-table .total-row td { background-color: {{ pdf_primary_color|default:"#DC2626" }}; color: white; font-weight: bold; font-size: 11px; border-color: {{ pdf_primary_color|default:"#DC2626" }}; }
+
+        /* Service box */
+        .service-box { border: 1px solid #ddd; border-left: 4px solid {{ pdf_primary_color|default:"#DC2626" }}; padding: 8px 12px; margin-bottom: 10px; background: #f9f9f9; }
+
+        /* Footer */
+        .footer { margin-top: 30px; padding-top: 10px; border-top: 1px solid #ddd; text-align: center; font-size: 8px; color: #777; }
+    </style>
+</head>
+<body>
+<div class="page">
+
+    <!-- HEADER -->
+    <table class="header-table">
+        <tr>
+            <td style="width:50%; vertical-align:top;">
+                {% if logo_path %}
+                <img src="{{ logo_path }}" style="width:60px; height:60px;" alt="Logo" />
+                {% endif %}
+                <div style="margin-top:6px;">
+                    <div class="header-num"><strong>N° Facture :</strong> {{ invoice.invoice_number }}</div>
+                    <div class="header-num"><strong>Date :</strong> {{ invoice.invoice_date|date:"d/m/Y" }}</div>
+                    {% if invoice.due_date %}
+                    <div class="header-num"><strong>Echeance :</strong> {{ invoice.due_date|date:"d/m/Y" }}</div>
+                    {% endif %}
+                </div>
+            </td>
+            <td style="width:50%; vertical-align:top; text-align:right;">
+                <div class="header-title">FACTURE</div>
+                <div class="company-info">
+                    {% if site_settings %}
+                    <div>{{ site_settings.site_name|default:"" }}</div>
+                    <div>{{ site_settings.address|default:"" }}</div>
+                    <div>{{ site_settings.phone|default:"" }}</div>
+                    <div>{{ site_settings.email|default:"" }}</div>
+                    {% endif %}
+                </div>
+            </td>
+        </tr>
+    </table>
+
+    <!-- CLIENT -->
+    <div class="section-title">Informations client</div>
+    <table class="info-table">
+        <colgroup>
+            <col style="width:18%;" />
+            <col style="width:32%;" />
+            <col style="width:18%;" />
+            <col style="width:32%;" />
+        </colgroup>
+        <tr>
+            <td class="info-label">Nom :</td>
+            <td class="info-value" style="word-break:break-word;">{{ client_name }}</td>
+            <td class="info-label">Email :</td>
+            <td class="info-value" style="word-break:break-all;">{{ client_email }}</td>
+        </tr>
+        <tr>
+            <td class="info-label">Telephone :</td>
+            <td class="info-value">{{ quote_request.client_phone|default:"" }}</td>
+            <td class="info-label">Localisation :</td>
+            <td class="info-value" style="word-break:break-word;">{{ quote_request.location|default:"" }}</td>
+        </tr>
+    </table>
+
+    <!-- SERVICE -->
+    <div class="section-title">Service</div>
+    <div class="service-box">
+        <strong>Service facture :</strong> {% if quote_request.service %}{{ quote_request.service.name }}{% else %}Prestation de service{% endif %}<br/>
+        {% if quote_request.location %}<strong>Localisation :</strong> {{ quote_request.location }}{% endif %}
+    </div>
+
+    <!-- DETAILS -->
+    <div class="section-title">Details de la facture</div>
+    <table class="items-table">
+        <thead>
+            <tr>
+                <th style="width:50%;">Description</th>
+                <th style="width:15%; text-align:center;">Qte</th>
+                <th style="width:17%; text-align:right;">Prix HT</th>
+                <th style="width:18%; text-align:right;">Total HT</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>{% if quote_request and quote_request.service %}{{ quote_request.service.name }}{% else %}Prestation de service{% endif %}</td>
+                <td style="text-align:center;">1</td>
+                <td style="text-align:right;">{{ invoice.subtotal|floatformat:2 }} {{ invoice.currency }}</td>
+                <td style="text-align:right;">{{ invoice.subtotal|floatformat:2 }} {{ invoice.currency }}</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <!-- TOTAUX -->
+    <table class="total-table">
+        <tr>
+            <td style="color:#555;">Sous-total HT</td>
+            <td style="text-align:right;">{{ invoice.subtotal|floatformat:2 }} {{ invoice.currency }}</td>
+        </tr>
+        {% if invoice.tax_rate and invoice.tax_rate > 0 %}
+        <tr>
+            <td style="color:#555;">TVA ({{ invoice.tax_rate }}%)</td>
+            <td style="text-align:right;">{{ invoice.tax_amount|floatformat:2 }} {{ invoice.currency }}</td>
+        </tr>
+        {% endif %}
+        <tr class="total-row">
+            <td>TOTAL TTC</td>
+            <td style="text-align:right;">{{ invoice.total|floatformat:2 }} {{ invoice.currency }}</td>
+        </tr>
+    </table>
+
+    {% if invoice.notes or invoice.payment_terms or invoice.due_date %}
+    <!-- NOTES -->
+    <div class="section-title">Notes et conditions</div>
+    <div class="service-box">
+        {% if invoice.payment_terms %}
+        <div>
+            <strong>Conditions de paiement :</strong>
+            Paiement à effectuer dans {{ invoice.payment_terms }} jours à compter de la date de facturation ({{ invoice.invoice_date|date:"d/m/Y" }}).
+            {% if invoice.due_date %}
+            Date limite de paiement : <strong>{{ invoice.due_date|date:"d/m/Y" }}</strong>.
+            {% endif %}
+        </div>
+        {% elif invoice.due_date %}
+        <div><strong>Date limite de paiement :</strong> <strong>{{ invoice.due_date|date:"d/m/Y" }}</strong>.</div>
+        {% endif %}
+        {% if invoice.notes %}<div style="margin-top:6px;"><strong>Notes :</strong> {{ invoice.notes }}</div>{% endif %}
+    </div>
+    {% endif %}
+
+    <!-- INFORMATIONS DE PAIEMENT -->
+    {% if site_settings %}
+    <div class="section-title">Informations de paiement</div>
+    <table style="width:100%; border-collapse:collapse; font-size:9px; margin-bottom:12px;">
+        <tr>
+            <td style="border:1px solid #ddd; padding:5px 8px; font-weight:bold; background:#f4f4f4; width:35%;">Nom de l'entreprise</td>
+            <td style="border:1px solid #ddd; padding:5px 8px;">{{ site_settings.paiement_beneficiaire|default:"" }}</td>
+        </tr>
+        <tr>
+            <td style="border:1px solid #ddd; padding:5px 8px; font-weight:bold; background:#f4f4f4;">IBAN</td>
+            <td style="border:1px solid #ddd; padding:5px 8px; font-size:8px;">{{ site_settings.paiement_iban|default:"" }}</td>
+        </tr>
+        <tr>
+            <td style="border:1px solid #ddd; padding:5px 8px; font-weight:bold; background:#f4f4f4;">Banque</td>
+            <td style="border:1px solid #ddd; padding:5px 8px;">{{ site_settings.paiement_banque|default:"" }}</td>
+        </tr>
+        <tr>
+            <td style="border:1px solid #ddd; padding:5px 8px; font-weight:bold; background:#f4f4f4;">Code BIC</td>
+            <td style="border:1px solid #ddd; padding:5px 8px;">{{ site_settings.paiement_bic|default:"" }}</td>
+        </tr>
+        {% if site_settings.siret %}
+        <tr>
+            <td style="border:1px solid #ddd; padding:5px 8px; font-weight:bold; background:#f4f4f4;">SIRET</td>
+            <td style="border:1px solid #ddd; padding:5px 8px;">{{ site_settings.siret }}</td>
+        </tr>
+        {% endif %}
+    </table>
+    {% endif %}
+
+    <!-- MENTIONS LÉGALES -->
+    {% if site_settings.mention_tva %}
+    <div style="font-size:8px; color:#555; margin-bottom:4px; font-weight:bold;">{{ site_settings.mention_tva }}</div>
+    {% endif %}
+
+    <!-- SIGNATURE -->
+    {% if signature_path %}
+    <table style="width:100%; margin-top:16px;">
+        <tr>
+            <td style="width:60%;"></td>
+            <td style="width:40%; text-align:center;">
+                <div style="font-size:9px; color:#555; margin-bottom:4px;">Signature</div>
+                <img src="{{ signature_path }}" style="max-width:150px; max-height:80px;" alt="Signature" />
+            </td>
+        </tr>
+    </table>
+    {% endif %}
+
+    <!-- FOOTER -->
+    <div class="footer">
+        {% if site_settings %}
+        {{ site_settings.site_name|default:"" }}
+        {% if site_settings.siret %} | SIRET : {{ site_settings.siret }}{% endif %}
+        {% if site_settings.num_tva %} | N° TVA : {{ site_settings.num_tva }}{% endif %}
+        {% if site_settings.forme_juridique %} | {{ site_settings.forme_juridique }}{% endif %}
+        {% endif %}
+    </div>
+
+</div>
+</body>
+</html>
